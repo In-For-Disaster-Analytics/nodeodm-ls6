@@ -166,7 +166,7 @@ if [[ -n "${NODEODX_SIF_PATH:-}" ]]; then
 else
     SIF_PATH="$WORK_ROOT/nodeodx.sif"
 fi
-NODEODX_IMAGE="${NODEODX_IMAGE:-ghcr.io/in-for-disaster-analytics/nodeodx@sha256:ff5194d08ba9c08d6fc14b84338c2172dc1de0b598864dba766ad50e2f08eb19}"
+NODEODX_IMAGE="${NODEODX_IMAGE:-ghcr.io/in-for-disaster-analytics/nodeodx@sha256:f76b4167140401ba9c2dc586baa9864162b25abd6dd6af4fcb02e015724f817c}"
 NODEODX_IMPORT_PATH_ROOTS="${NODEODX_IMPORT_PATH_ROOTS:-$JOB_DIR}"
 NODE_TOKEN="${NODEODX_NODE_TOKEN:-${_tapisJobOwner:-nodeodx-${USER:-unknown}}}"
 REGISTRATION_ACCESS_TOKEN="${TAPIS_ACCESS_TOKEN:-${_tapisAccessToken:-}}"
