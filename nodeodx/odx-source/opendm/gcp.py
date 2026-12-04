@@ -150,7 +150,14 @@ class GCPFile:
 
         for entry in self.iter_entries():
             if filenames is None or entry.filename in filenames:
-                entry.x, entry.y, entry.z = transformer.TransformPoint(entry.x, entry.y, entry.z)
+                # A GCP without a height (nan) is horizontal-only. Newer PROJ returns inf
+                # for x and y when z is nan, so transform at 0 and keep the height unknown
+                # (export_opensfm_json then omits the altitude).
+                has_alt = not math.isnan(entry.z)
+                x, y, z = transformer.TransformPoint(entry.x, entry.y, entry.z if has_alt else 0.0)
+                if not (math.isfinite(x) and math.isfinite(y)):
+                    raise RuntimeError("Could not project GCP %s %s to %s" % (entry.x, entry.y, output[0]))
+                entry.x, entry.y, entry.z = x, y, (z if has_alt else float('nan'))
                 entry.filename = toFile(entry.filename)
                 if not include_extras:
                     entry.extras = ''
