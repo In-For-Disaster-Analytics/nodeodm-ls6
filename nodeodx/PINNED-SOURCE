@@ -36,3 +36,10 @@ shared-2ff6f0dd regressed the 2026-10-28 bounded seed-link support (symlinked op
 Runtime image (shared-425d0c85): ghcr.io/in-for-disaster-analytics/nodeodx@sha256:ff5194d08ba9c08d6fc14b84338c2172dc1de0b598864dba766ad50e2f08eb19
 Build: https://github.com/In-For-Disaster-Analytics/nodeodm-ls6/actions/runs/42832774876
 The launcher default NODEODX_IMAGE now points at this digest. Shared runtime tag: shared-425d0c85.
+
+GCP height fix 2026-12-04 (still Tapis app 1.0.21; zip replaced in place):
+ODX create_utm_copy turned GCPs without a height (nan) into inf coordinates under GDAL 3.8.4 / PROJ 9.5.1
+and crashed georeference_with_gcp. Fixed in odx-source (nodeodm-ls6 PR #11), tests/test_gcp.py in the build.
+Runtime image (shared-425d0c85-gcpnan): ghcr.io/in-for-disaster-analytics/nodeodx@sha256:f76b4167140401ba9c2dc586baa9864162b25abd6dd6af4fcb02e015724f817c
+Build: https://github.com/In-For-Disaster-Analytics/nodeodm-ls6/actions/runs/47352978867
+The launcher default NODEODX_IMAGE now points at this digest. Previous zip kept remotely as nodeodx-ls6.zip.pre-gcpnan-20261204.
