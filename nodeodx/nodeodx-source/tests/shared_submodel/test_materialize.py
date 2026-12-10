@@ -2,6 +2,7 @@ import hashlib
 import importlib.util
 import json
 from pathlib import Path
+import shutil
 import tempfile
 import unittest
 import zipfile
@@ -18,18 +19,23 @@ class MaterializeTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
-        self.submodel = self.root / '1-admin/runtime/data' / PARENT / 'submodels/submodel_0000'
-        self.images = self.submodel / 'images'
-        self.images.mkdir(parents=True)
-        (self.images / 'one.jpg').write_bytes(b'image')
-        self.seed = self.submodel / 'seed.zip'
         self.staging = self.root / 'staging'
         self.staging.mkdir()
         self.config = dict(root=str(self.root), job='job-1', imageRoots=[], id=ATTEMPT,
                            staging=str(self.staging), destination=str(self.root / 'task'), maxImages=1,
                            body=dict(shared_submodel_version='1', shared_source_job_uuid='job-1',
                                      parent_task_uuid=PARENT, attempt_id=ATTEMPT, skipPostProcessing='true',
-                                     import_path=str(self.images), seed_path=str(self.seed), outputs='[]', options='[]'))
+                                     outputs='[]', options='[]'))
+        self.place_parent(self.root / '1-admin')
+
+    def place_parent(self, host_root):
+        """Create the parent submodel under host_root/runtime/data and point the request at it."""
+        self.submodel = host_root / 'runtime/data' / PARENT / 'submodels/submodel_0000'
+        self.images = self.submodel / 'images'
+        self.images.mkdir(parents=True)
+        (self.images / 'one.jpg').write_bytes(b'image')
+        self.seed = self.submodel / 'seed.zip'
+        self.config['body'].update(import_path=str(self.images), seed_path=str(self.seed))
         self.write_seed()
 
     def write_seed(self, stage='reconstruction', extra=None, corrupt=False):
@@ -68,6 +74,35 @@ class MaterializeTests(unittest.TestCase):
                 self.assertEqual(self.seed.read_bytes(), original)
                 self.assertTrue((destination / 'opensfm/camera_models.json').is_file())
                 self.assertFalse((destination / 'seed.zip').exists())
+
+    def test_accepts_parent_on_any_allocation_host(self):
+        # ClusterODX routes parent tasks to any host of the job, not only the admin.
+        for host in ('', '2-worker', '12-worker'):
+            with self.subTest(host=host or 'single-node'):
+                self.place_parent(self.root / host)
+                shared.materialize(self.config)
+                self.assertTrue((self.staging / 'images/one.jpg').is_file())
+                shutil.rmtree(self.staging)
+                self.staging.mkdir()
+
+    def test_rejects_parent_outside_allocation_host_roots(self):
+        for host in ('scratch-copy', 'worker', '2-other', '2-worker/nested'):
+            with self.subTest(host=host):
+                self.place_parent(self.root / host)
+                with self.assertRaisesRegex(ValueError, 'outside allocation scope'):
+                    shared.materialize(self.config)
+
+    def test_rejects_worker_parent_linked_outside_allocation(self):
+        with tempfile.TemporaryDirectory() as other:
+            outside = Path(other) / 'runtime/data' / PARENT
+            self.place_parent(Path(other))
+            link = self.root / '2-worker/runtime/data' / PARENT
+            link.parent.mkdir(parents=True)
+            link.symlink_to(outside)
+            submodel = link / self.submodel.relative_to(outside)
+            self.config['body'].update(import_path=str(submodel / 'images'), seed_path=str(submodel / 'seed.zip'))
+            with self.assertRaisesRegex(ValueError, 'outside allocation scope'):
+                shared.materialize(self.config)
 
     def test_rejects_cross_job(self):
         self.config['body']['shared_source_job_uuid'] = 'job-2'

@@ -13,6 +13,8 @@ MAX_ENTRIES = 100000
 MAX_COMPRESSED = 8 * 1024**3
 MAX_EXPANDED = 32 * 1024**3
 UUID = re.compile(r'^[0-9a-f]{8}-[0-9a-f]{4}-[1-7][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$', re.I)
+# Multi-node child work roots are named <host index>-<role> by tapisjob_app.sh.
+CHILD_WORK_ROOT = re.compile(r'^[0-9]+-(admin|worker)$')
 
 
 def require(condition, message):
@@ -22,6 +24,16 @@ def require(condition, message):
 
 def within(candidate, root):
     return candidate == root or root in candidate.parents
+
+
+def parent_in_allocation(parent, root, task_uuid):
+    """ClusterODX may run the parent task on any host of the allocation, so its runtime
+    lives in the single-node work root or in exactly one child work root, never deeper."""
+    if not within(parent, root):
+        return False
+    parts = parent.relative_to(root).parts
+    return parts[-3:] == ('runtime', 'data', task_uuid) and (
+        len(parts) == 3 or (len(parts) == 4 and CHILD_WORK_ROOT.fullmatch(parts[0]) is not None))
 
 
 def safe_name(name):
@@ -73,7 +85,7 @@ def materialize(c):
     ancestors = [p for p in images_lexical.parents if p.name == b['parent_task_uuid'] and p.parent.name == 'data' and p.parent.parent.name == 'runtime']
     require(len(ancestors) == 1, 'Missing parent task source subtree')
     parent = ancestors[0].resolve(strict=True)
-    require(parent in (root / '1-admin/runtime/data' / b['parent_task_uuid'], root / 'runtime/data' / b['parent_task_uuid']), 'Parent task outside admin allocation scope')
+    require(parent_in_allocation(parent, root, b['parent_task_uuid']), 'Parent task outside allocation scope')
     require(images_lexical.parent.name.startswith('submodel_') and images_lexical.parent.parent.name == 'submodels' and images_lexical.name == 'images', 'Invalid submodel image path')
     seed = Path(b['seed_path']).resolve(strict=True)
     require(within(seed, parent) and within(seed, root), 'Seed outside parent allocation subtree')
