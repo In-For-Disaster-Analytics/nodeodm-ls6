@@ -43,3 +43,10 @@ and crashed georeference_with_gcp. Fixed in odx-source (nodeodm-ls6 PR #11), tes
 Runtime image (shared-425d0c85-gcpnan): ghcr.io/in-for-disaster-analytics/nodeodx@sha256:f76b4167140401ba9c2dc586baa9864162b25abd6dd6af4fcb02e015724f817c
 Build: https://github.com/In-For-Disaster-Analytics/nodeodm-ls6/actions/runs/47352978867
 The launcher default NODEODX_IMAGE now points at this digest. Previous zip kept remotely as nodeodx-ls6.zip.pre-gcpnan-20261204.
+
+Shared-submodel worker parents 2026-12-10 (Tapis app 1.0.22, new zip; runtime image unchanged):
+NodeODX helpers/shared_submodel.py accepted a split parent only under the admin child work root
+(1-admin) or the single-node root, so every submodel of a parent routed to a worker host failed with
+"Parent task outside admin allocation scope". It now accepts the single-node root or one
+<n>-(admin|worker) child work root of the allocation. Zip-only change; NODEODX_IMAGE stays at the
+shared-425d0c85-gcpnan digest above.
